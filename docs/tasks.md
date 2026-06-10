@@ -1,0 +1,24 @@
+# Tasks: MDMeUp
+
+- [/] Project Setup
+    - [x] Create project memory
+    - [x] Create architecture document
+    - [x] Create development log
+    - [x] Create implementation plan for frontend and backend setup
+- [/] Backend Implementation (FastAPI)
+    - [/] Initialize Python environment and poetry/pipenv/uv project
+    - [ ] Build file validation and upload endpoint
+    - [ ] Integrate Marker and Docling extraction pipelines
+    - [ ] Add OCR (Tesseract) fallback mechanism
+    - [ ] Implement AI Repair Layer using Claude/OpenAI endpoints
+    - [ ] Set up async processing worker & progress tracking
+- [/] Frontend Implementation (Next.js)
+    - [/] Initialize Next.js app with Tailwind CSS and TypeScript
+    - [ ] Build landing page with SaaS presentation
+    - [ ] Build dashboard with file upload area & progress bar
+    - [ ] Build Side-by-Side Editor (PDF View / Markdown Edit)
+    - [ ] Implement AI Repair Trigger buttons and styling options
+    - [ ] Implement export/download options (.md, zipped assets)
+- [ ] Verification & Polish
+    - [ ] Verify End-to-End document conversion and AI repair
+    - [ ] Optimize loading states, transition animations, and dark mode styling
