@@ -6,7 +6,7 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type ConversionStatus = "pending" | "processing" | "completed" | "failed";
-export type EngineUsed = "docling" | "marker" | "tesseract" | "stub";
+export type EngineUsed = "docling" | "marker" | "tesseract" | "pymupdf" | "python-docx" | "stub";
 export type RepairInstruction =
   | "fix_formatting"
   | "repair_tables"

@@ -4,13 +4,14 @@ MDMeUp — Document Parsing Service
 Engine priority:
   PDF:  1. Docling (if ENABLE_DOCLING=true)
         2. Marker  (if ENABLE_MARKER=true)
-        3. PyMuPDF — always available, real text extraction
+        3. PyMuPDF — always available; raises on image-only PDFs so OCR can run
         4. Tesseract OCR (if ENABLE_TESSERACT=true) — scanned PDFs
-        5. Stub  — demo fallback if all fail
 
   DOCX: 1. Docling (if ENABLE_DOCLING=true)
         2. python-docx — always available, real structured extraction
-        3. Stub
+
+If every engine fails the job FAILS with a clear error. It never returns
+placeholder text as if it were a real conversion.
 
 """
 from __future__ import annotations
@@ -27,58 +28,6 @@ from app.config import settings
 from app.models.schemas import EngineUsed
 
 logger = logging.getLogger("mdmeup.parser")
-
-
-# ─────────────────────────────────────────────
-#  Stub / Demo parser  (last resort)
-# ─────────────────────────────────────────────
-
-STUB_MARKDOWN = """# Sample Document Title
-
-> **Demo Mode** — No real parsing engine was used. Upload a real PDF or DOCX to see actual extraction.
-
-## Introduction
-
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. This paragraph demonstrates
-heading preservation, **bold text**, and *italic text*.
-
-## Tables
-
-| Column A | Column B | Column C |
-|----------|----------|----------|
-| Value 1  | Value 2  | Value 3  |
-| Value 4  | Value 5  | Value 6  |
-
-## Code Blocks
-
-```python
-def hello_world():
-    print("Hello from MDMeUp!")
-```
-
-## Equations
-
-Inline equation: $E = mc^2$
-
-Block equation:
-
-$$
-\\int_{-\\infty}^{\\infty} e^{-x^2} dx = \\sqrt{\\pi}
-$$
-
-## Lists
-
-- Item one
-- Item two
-  - Nested item
-  - Another nested item
-- Item three
-"""
-
-
-async def _stub_parse(file_bytes: bytes, filename: str) -> tuple[str, EngineUsed, list[str]]:
-    await asyncio.sleep(0.5)
-    return STUB_MARKDOWN, EngineUsed.STUB, []
 
 
 # ─────────────────────────────────────────────
@@ -151,17 +100,10 @@ async def _pymupdf_parse(file_bytes: bytes, filename: str) -> tuple[str, EngineU
     markdown = await loop.run_in_executor(None, _sync)
 
     if not markdown.strip():
-        # Likely a scanned/image PDF — no selectable text
-        logger.warning(f"PyMuPDF found no text in {filename}. May be a scanned PDF.")
-        return (
-            f"# {Path(filename).stem}\n\n"
-            "> **No text extracted.** This appears to be a scanned/image-only PDF.\n"
-            "> Enable `ENABLE_TESSERACT=true` in your `.env` to use OCR on scanned documents.",
-            EngineUsed.STUB,
-            [],
-        )
+        # Image-only PDF: raise so parse_document falls through to Tesseract.
+        raise RuntimeError(f"No selectable text in {filename}; it looks like a scanned PDF.")
 
-    return markdown, EngineUsed.MARKER, []   # report as "Marker" equivalent quality
+    return markdown, EngineUsed.PYMUPDF, []
 
 
 # ─────────────────────────────────────────────
@@ -248,9 +190,9 @@ async def _docx_parse(file_bytes: bytes, filename: str) -> tuple[str, EngineUsed
     markdown = await loop.run_in_executor(None, _sync)
 
     if not markdown.strip():
-        return await _stub_parse(file_bytes, filename)
+        raise RuntimeError(f"No text found in {filename}.")
 
-    return markdown, EngineUsed.DOCLING, []   # report as "Docling" equivalent quality
+    return markdown, EngineUsed.PYTHON_DOCX, []
 
 
 # ─────────────────────────────────────────────
@@ -355,7 +297,7 @@ async def parse_document(
                 return await _docx_parse(file_bytes, filename)
             except Exception as e:
                 logger.warning(f"python-docx failed: {e}")
-            return await _stub_parse(file_bytes, filename)
+                raise RuntimeError(f"Could not extract text from {filename}: {e}") from e
 
         # ── PDF ─────────────────────────────────────
         if ext == "pdf":
@@ -383,10 +325,11 @@ async def parse_document(
                 except Exception as e:
                     logger.warning(f"Tesseract failed: {e}")
 
-            return await _stub_parse(file_bytes, filename)
+            hint = "" if settings.ENABLE_TESSERACT else " Scanned PDFs need ENABLE_TESSERACT=true."
+            raise RuntimeError(f"Could not extract text from {filename}.{hint}")
 
         # ── Unknown type ─────────────────────────────
-        return await _stub_parse(file_bytes, filename)
+        raise ValueError(f"Unsupported file type: .{ext}")
 
     finally:
         if tmp_path.exists():

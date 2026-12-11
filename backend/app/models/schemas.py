@@ -19,7 +19,9 @@ class EngineUsed(str, Enum):
     DOCLING = "docling"
     MARKER = "marker"
     TESSERACT = "tesseract"
-    STUB = "stub"
+    PYMUPDF = "pymupdf"
+    PYTHON_DOCX = "python-docx"
+    STUB = "stub"  # legacy value, no longer produced
 
 
 class UploadResponse(BaseModel):
